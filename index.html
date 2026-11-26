@@ -75,10 +75,10 @@ a.link{color:var(--pl2)}
 const KEY='perfume_app_v1';
 const $=s=>document.querySelector(s);
 let D=load();
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.products)return d}catch(e){}return{products:[],sales:[],expenses:[],settings:{cur:'ريال',shop:'',low:3}}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.products){d.purchases=d.purchases||[];d.expenses=d.expenses||[];d.settings=d.settings||{};if(d.settings.v!==2){if(!d.settings.cur||d.settings.cur==='ريال')d.settings.cur='جنيه';d.settings.v=2}return d}}catch(e){}return{products:[],sales:[],expenses:[],purchases:[],settings:{cur:'جنيه',shop:'',low:3,v:2}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(D))}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const cur=()=>D.settings.cur||'ريال';
+const cur=()=>D.settings.cur||'جنيه';
 const N=v=>Number(v)||0;
 const fmt=v=>{v=Math.round(N(v)*100)/100;return v.toLocaleString('en-US',{maximumFractionDigits:2})};
 const money=v=>fmt(v)+' '+cur();
@@ -93,9 +93,9 @@ const salePr=s=>N(s.qty)*N(s.price)-N(s.disc);
 const saleCost=s=>N(s.qty)*N(s.cost);
 const saleProfit=s=>salePr(s)-saleCost(s);
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
-let tab='home',state={period:'day',pid:'',srch:'',salesFilter:'day',expFilter:'month'};
+let tab='home',state={period:'day',pid:'',srch:'',salesFilter:'day',expFilter:'month',st:'items',inpid:''};
 const IC={"home": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg>", "sell": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 7h12l1 13H5z\"/><path d=\"M9 7a3 3 0 0 1 6 0\"/></svg>", "prod": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"9\" width=\"10\" height=\"12\" rx=\"3\"/><path d=\"M10 9V6h4v3M9 3h6v3H9z\"/></svg>", "exp": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>", "more": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 20V10M12 20V4M19 20v-7\"/></svg>"};
-const tabs=[['home','','الرئيسية'],['sell','','بيع'],['prod','','المنتجات'],['exp','','المصاريف'],['more','','التقارير']];
+const tabs=[['home','','الرئيسية'],['sell','','بيع'],['prod','','المخزن'],['exp','','المصاريف'],['more','','التقارير']];
 function renderTabs(){$('#tabs').innerHTML=tabs.map(t=>`<button class="${tab===t[0]?'on':''}" data-t="${t[0]}"><i>${IC[t[0]]}</i>${t[2]}</button>`).join('')}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render();scrollTo(0,0)}});
 function inPeriod(ts,p){if(p==='all')return true;if(p==='day')return dkey(ts)===todayK();if(p==='month')return mkey(ts)===todayK().slice(0,7);if(p==='week'){return Date.now()-ts<7*864e5}return true}
@@ -119,8 +119,9 @@ view.home=()=>{const d=sums('day'),m=sums('month');
  <div class="row"><div class="grow"><b>صافي الربح</b></div><b class="${m.net>=0?'pos':'neg'}">${money(m.net)}</b></div>
  <div class="row"><div class="grow">هامش الربح</div><b>${pct(m.margin)}</b></div></div>
  ${tops.length?`<div class="card"><h2>الأكثر ربحًا هذا الشهر</h2>${tops.map(t=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span>${esc(t[0])}</span><b>${money(t[1])}</b></div><div class="bar"><i style="width:${Math.max(4,t[1]/mx*100)}%"></i></div></div>`).join('')}</div>`:''}
+ ${D.products.length?`<div class="card"><h2>المخزن</h2><div class="row"><div class="grow">قيمة المخزون بسعر التكلفة</div><b>${money(invVal().c)}</b></div><div class="row"><div class="grow">ربح متوقع لو اتباع كله</div><b class="pos">${money(invVal().pf)}</b></div></div>`:''}
  ${low.length?`<div class="card"><h2>⚠️ تنبيه المخزون</h2>${low.map(p=>`<div class="row"><div class="grow t">${esc(p.name)}</div>${stockPill(p)}</div>`).join('')}</div>`:''}
- ${!D.products.length?`<div class="card empty">ابدأ بإضافة عطورك من تبويب "المنتجات"، وبعدها سجّل أول بيعة.<button class="btn" onclick="App.go('prod')">إضافة منتج</button></div>`:''}`};
+ ${!D.products.length?`<div class="card empty">ابدأ بإضافة عطورك وكمياتها وتكلفتها من تبويب "المخزن"، وبعدها سجّل أول بيعة.<button class="btn" onclick="App.go('prod')">إضافة منتج</button></div>`:''}`};
 /* SELL */
 view.sell=()=>{const ps=D.products.filter(p=>p.name.includes(state.srch));
  const p=D.products.find(x=>x.id===state.pid)||null;
@@ -143,24 +144,48 @@ view.sellInit=()=>{
  const b=$('#doSale');if(b)b.onclick=()=>{const p=D.products.find(x=>x.id===state.pid);const q=N($('#qty').value);if(q<=0)return toast('اكتب الكمية');
   if(q>N(p.stock)&&!confirm('الكمية أكبر من المخزون ('+p.stock+'). تسجل برضه؟'))return;
   D.sales.push({id:uid(),ts:Date.now(),pid:p.id,name:p.name,qty:q,price:N($('#price').value),cost:N(p.cost),disc:N($('#disc').value)});p.stock=N(p.stock)-q;save();toast('تم تسجيل البيعة ✓');state.pid='';render()}};
-/* PRODUCTS */
-view.prod=()=>`<div class="card"><h2>المنتجات (${D.products.length})</h2>${D.products.length?D.products.map(p=>{const pf=N(p.price)-N(p.cost);return`<div class="row" data-edit="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${p.size?p.size+' مل · ':''}تكلفة ${fmt(p.cost)} · بيع ${fmt(p.price)}</div><div class="s">ربح <span class="pos">${fmt(pf)}</span> · هامش ${pct(N(p.price)?pf/N(p.price)*100:0)}</div></div>${stockPill(p)}</div>`}).join(''):'<div class="empty">لا منتجات بعد</div>'}</div><button class="fab" id="addp">+</button>`;
-view.prodInit=()=>{$('#addp').onclick=()=>prodForm()};
-function prodForm(id){const p=D.products.find(x=>x.id===id)||{name:'',size:'',cost:'',price:'',stock:'',min:''};
+/* STOCK (products + stock-in + log) */
+const invVal=()=>{let c=0,r=0,u=0;D.products.forEach(p=>{const s=Math.max(0,N(p.stock));c+=s*N(p.cost);r+=s*N(p.price);u+=s});return{c,r,u,pf:r-c}};
+function receive(p,qty,cost,sup,note,kind){qty=N(qty);cost=N(cost);const old=Math.max(0,N(p.stock));
+ if(kind!=='adj'&&qty>0){p.cost=(old+qty)>0?Math.round(((old*N(p.cost)+qty*cost)/(old+qty))*100)/100:cost}
+ p.stock=N(p.stock)+qty;D.purchases.push({id:uid(),ts:Date.now(),pid:p.id,name:p.name,qty:qty,cost:kind==='adj'?N(p.cost):cost,sup:sup||'',note:note||'',kind:kind||'in'})}
+view.prod=()=>{const t=state.st;const iv=invVal();
+ const seg=`<div class="seg">${[['items','المنتجات'],['in','توريد بضاعة'],['log','سجل التوريد']].map(x=>`<button class="${t===x[0]?'on':''}" data-st="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+ if(t==='in'){const p=D.products.find(x=>x.id===state.inpid)||null;
+  if(!D.products.length)return seg+'<div class="card empty">أضف المنتجات الأول من تبويب "المنتجات" وبعدين سجّل التوريد.<button class="btn" onclick="App.st(\'items\')">إضافة منتج</button></div>';
+  return seg+`<div class="card"><h2>توريد بضاعة للمخزن</h2><div class="chips">${D.products.map(x=>`<button class="chip ${x.id===state.inpid?'on':''}" data-inpid="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+  ${p?`<div class="row" style="margin-top:8px"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">المخزون الحالي ${N(p.stock)} · متوسط التكلفة ${fmt(p.cost)} ${cur()}</div></div></div>
+  <div class="two"><div><label>الكمية الواردة</label><input id="i_qty" type="number" inputmode="numeric" value="1"></div><div><label>تكلفة الوحدة (سعر الشراء)</label><input id="i_cost" type="number" inputmode="decimal" value="${p.cost||''}"></div></div>
+  <label>المورّد (اختياري)</label><input id="i_sup" placeholder="اسم المورّد أو رقم الفاتورة">
+  <div class="prev" id="i_prev"></div><button class="btn" id="i_save">✓ إضافة للمخزن</button>`:'<div class="empty">اختر العطر اللي وصلتلك بضاعة منه</div>'}</div>`}
+ if(t==='log'){const L=D.purchases.slice().reverse();const tot=L.filter(x=>x.kind!=='adj').reduce((a,x)=>a+N(x.qty)*N(x.cost),0);
+  return seg+`<div class="card"><h2>سجل التوريد · إجمالي المشتريات ${money(tot)}</h2>${L.length?L.slice(0,150).map(x=>`<div class="row"><div class="grow"><div class="t">${esc(x.name)} × ${x.qty>0?'+':''}${x.qty}</div><div class="s">${arDate(x.ts)} · ${x.kind==='adj'?'تسوية جرد':x.kind==='open'?'رصيد افتتاحي':'توريد'}${x.sup?' · '+esc(x.sup):''}</div></div><div style="text-align:left">${x.kind==='adj'?'<span class="s">—</span>':`<div>${money(N(x.qty)*N(x.cost))}</div><div class="s">${fmt(x.cost)} للوحدة</div>`}</div><button class="btn red sm" data-delpur="${x.id}">حذف</button></div>`).join(''):'<div class="empty">لا توريدات بعد</div>'}</div>`}
+ return seg+`<div class="grid"><div class="stat pr"><span>قيمة المخزون (بسعر التكلفة)</span><b>${money(iv.c)}</b></div><div class="stat"><span>قيمته بسعر البيع</span><b>${money(iv.r)}</b></div>
+ <div class="stat"><span>ربح متوقع من المخزون</span><b class="pos">${money(iv.pf)}</b></div><div class="stat"><span>عدد القطع في المخزن</span><b>${fmt(iv.u)}</b></div></div>
+ <div class="card" style="margin-top:12px"><h2>المنتجات (${D.products.length})</h2>${D.products.length?D.products.map(p=>{const pf=N(p.price)-N(p.cost);return`<div class="row" data-edit="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${p.size?p.size+' مل · ':''}تكلفة ${fmt(p.cost)} · بيع ${fmt(p.price)}</div><div class="s">ربح <span class="pos">${fmt(pf)}</span> · هامش ${pct(N(p.price)?pf/N(p.price)*100:0)}</div></div>${stockPill(p)}</div>`}).join(''):'<div class="empty">لا منتجات بعد. اضغط + لإضافة أول عطر مع كميته وتكلفته.</div>'}</div><button class="fab" id="addp">+</button>`};
+view.prodInit=()=>{const a=$('#addp');if(a)a.onclick=()=>prodForm();
+ const upd=()=>{const p=D.products.find(x=>x.id===state.inpid);if(!p||!$('#i_prev'))return;const q=N($('#i_qty').value),c=N($('#i_cost').value),old=Math.max(0,N(p.stock));const avg=(old+q)>0?(old*N(p.cost)+q*c)/(old+q):c;
+  $('#i_prev').innerHTML=`<div><span>إجمالي الفاتورة</span><b>${money(q*c)}</b></div><div><span>المخزون بعد التوريد</span><b>${N(p.stock)+q}</b></div><div><span>متوسط التكلفة الجديد</span><b>${money(avg)}</b></div><div><span>الهامش بعد التحديث</span><b>${pct(N(p.price)?(N(p.price)-avg)/N(p.price)*100:0)}</b></div>`};
+ ['i_qty','i_cost'].forEach(i=>{const e=$('#'+i);if(e)e.oninput=upd});upd();
+ const s=$('#i_save');if(s)s.onclick=()=>{const p=D.products.find(x=>x.id===state.inpid);const q=N($('#i_qty').value);if(q<=0)return toast('اكتب الكمية');if(N($('#i_cost').value)<=0&&!confirm('تكلفة الوحدة صفر. تكمّل؟'))return;
+  receive(p,q,N($('#i_cost').value),$('#i_sup').value.trim(),'','in');save();toast('تمت إضافة البضاعة ✓');state.inpid='';render()}};
+function prodForm(id){const nw=!id;const p=D.products.find(x=>x.id===id)||{name:'',size:'',cost:'',price:'',stock:'',min:''};
  const m=document.createElement('div');m.className='modal';m.innerHTML=`<div><h3>${id?'تعديل منتج':'منتج جديد'}</h3>
  <label>اسم العطر</label><input id="f_name" value="${esc(p.name)}">
- <div class="two"><div><label>الحجم (مل)</label><input id="f_size" type="number" inputmode="decimal" value="${esc(p.size)}"></div><div><label>المخزون (عدد)</label><input id="f_stock" type="number" inputmode="numeric" value="${esc(p.stock)}"></div></div>
- <div class="two"><div><label>تكلفة الوحدة</label><input id="f_cost" type="number" inputmode="decimal" value="${esc(p.cost)}"></div><div><label>سعر البيع</label><input id="f_price" type="number" inputmode="decimal" value="${esc(p.price)}"></div></div>
- <label>حد التنبيه (اتركه فارغًا للافتراضي)</label><input id="f_min" type="number" inputmode="numeric" value="${esc(p.min)}">
+ <div class="two"><div><label>الحجم (مل)</label><input id="f_size" type="number" inputmode="decimal" value="${esc(p.size)}"></div><div><label>${nw?'الكمية الافتتاحية':'المخزون الحالي (جرد)'}</label><input id="f_stock" type="number" inputmode="numeric" value="${esc(p.stock)}"></div></div>
+ <div class="two"><div><label>${nw?'تكلفة الوحدة':'متوسط التكلفة'}</label><input id="f_cost" type="number" inputmode="decimal" value="${esc(p.cost)}"></div><div><label>سعر البيع</label><input id="f_price" type="number" inputmode="decimal" value="${esc(p.price)}"></div></div>
+ <label>حد تنبيه المخزون (اتركه فارغًا للافتراضي)</label><input id="f_min" type="number" inputmode="numeric" value="${esc(p.min)}">
  <div class="prev" id="f_prev"></div>
  <button class="btn" id="f_save">حفظ</button>${id?'<button class="btn red" id="f_del">حذف المنتج</button>':''}<button class="btn sec" id="f_x">إلغاء</button></div>`;
  document.body.appendChild(m);const g=i=>m.querySelector('#'+i);
- const u=()=>{const c=N(g('f_cost').value),pr=N(g('f_price').value);g('f_prev').innerHTML=`<div><span>الربح للوحدة</span><b class="${pr-c>=0?'pos':'neg'}">${money(pr-c)}</b></div><div><span>هامش الربح</span><b>${pct(pr?(pr-c)/pr*100:0)}</b></div><div><span>نسبة الإضافة على التكلفة</span><b>${pct(c?(pr-c)/c*100:0)}</b></div>`};
- ['f_cost','f_price'].forEach(i=>g(i).oninput=u);u();
+ const u=()=>{const c=N(g('f_cost').value),pr=N(g('f_price').value),s=N(g('f_stock').value);g('f_prev').innerHTML=`<div><span>الربح للوحدة</span><b class="${pr-c>=0?'pos':'neg'}">${money(pr-c)}</b></div><div><span>هامش الربح</span><b>${pct(pr?(pr-c)/pr*100:0)}</b></div><div><span>نسبة الإضافة على التكلفة</span><b>${pct(c?(pr-c)/c*100:0)}</b></div><div><span>قيمة المخزون بالتكلفة</span><b>${money(s*c)}</b></div>`};
+ ['f_cost','f_price','f_stock'].forEach(i=>g(i).oninput=u);u();
  g('f_x').onclick=()=>m.remove();m.addEventListener('click',e=>{if(e.target===m)m.remove()});
  g('f_save').onclick=()=>{const name=g('f_name').value.trim();if(!name)return toast('اكتب اسم العطر');
-  const o={name,size:g('f_size').value,cost:N(g('f_cost').value),price:N(g('f_price').value),stock:N(g('f_stock').value),min:g('f_min').value===''?'':N(g('f_min').value)};
-  if(id)Object.assign(D.products.find(x=>x.id===id),o);else D.products.push(Object.assign({id:uid()},o));save();m.remove();toast('تم الحفظ ✓');render()};
+  const o={name,size:g('f_size').value,cost:N(g('f_cost').value),price:N(g('f_price').value),min:g('f_min').value===''?'':N(g('f_min').value)};const ns=N(g('f_stock').value);
+  if(id){const q=D.products.find(x=>x.id===id);Object.assign(q,o);const diff=ns-N(q.stock);if(diff!==0)receive(q,diff,N(q.cost),'','','adj')}
+  else{const q=Object.assign({id:uid(),stock:0},o);D.products.push(q);if(ns>0)receive(q,ns,o.cost,'','','open')}
+  save();m.remove();toast('تم الحفظ ✓');render()};
  if(id)g('f_del').onclick=()=>{if(confirm('حذف المنتج؟ سجل المبيعات القديم يفضل زي ما هو.')){D.products=D.products.filter(x=>x.id!==id);save();m.remove();render()}}}
 /* EXPENSES */
 view.exp=()=>{const f=state.expFilter;const E=D.expenses.filter(x=>inPeriod(x.ts,f)).slice().reverse();const tot=E.reduce((a,x)=>a+N(x.amount),0);
@@ -178,7 +203,8 @@ view.more=()=>{const p=state.period;const s=sums(p);const label={day:'اليوم
  <div class="row"><div class="grow">عدد البيعات</div><b>${s.cnt}</b></div><div class="row"><div class="grow">القطع المباعة</div><b>${fmt(s.qty)}</b></div>
  <div class="row"><div class="grow">الإيراد</div><b>${money(s.rev)}</b></div><div class="row"><div class="grow">التكلفة</div><b>${money(s.cost)}</b></div>
  <div class="row"><div class="grow">ربح المبيعات</div><b class="pos">${money(s.profit)}</b></div><div class="row"><div class="grow">هامش الربح</div><b>${pct(s.margin)}</b></div>
- <div class="row"><div class="grow">المصاريف الأخرى</div><b>${money(s.exp)}</b></div><div class="row"><div class="grow"><b>صافي الربح</b></div><b class="${s.net>=0?'pos':'neg'}">${money(s.net)}</b></div></div>
+ <div class="row"><div class="grow">المصاريف الأخرى</div><b>${money(s.exp)}</b></div><div class="row"><div class="grow"><b>صافي الربح</b></div><b class="${s.net>=0?'pos':'neg'}">${money(s.net)}</b></div>
+ <div class="row"><div class="grow">مشتريات البضاعة في الفترة</div><b>${money(D.purchases.filter(x=>x.kind!=='adj'&&inPeriod(x.ts,p)).reduce((a,x)=>a+N(x.qty)*N(x.cost),0))}</b></div></div>
  <div class="card"><h2>حسب العطر</h2>${list.length?list.map(([n,o])=>`<div class="row"><div class="grow"><div class="t">${esc(n)}</div><div class="s">${fmt(o.q)} قطعة · إيراد ${fmt(o.r)}</div></div><b class="${o.p>=0?'pos':'neg'}">${money(o.p)}</b></div>`).join(''):'<div class="empty">لا بيانات</div>'}</div>
  <div class="card"><h2>سجل البيعات (${label})</h2>${s.S.length?s.S.slice().reverse().slice(0,60).map(x=>`<div class="row"><div class="grow"><div class="t">${esc(x.name)} × ${x.qty}</div><div class="s">${arDate(x.ts)} ${arTime(x.ts)}</div></div><div style="text-align:left"><div>${money(salePr(x))}</div><div class="s pos">${money(saleProfit(x))}</div></div></div>`).join(''):'<div class="empty">لا بيعات</div>'}</div>
  <div class="card"><h2>تصدير ونسخ احتياطي</h2>
@@ -189,7 +215,7 @@ view.more=()=>{const p=state.period;const s=sums(p);const label={day:'اليوم
  <input type="file" id="x_file" accept=".json,application/json" style="display:none">
  <p class="s" style="color:var(--mut);font-size:12.5px">بياناتك محفوظة على تليفونك فقط ومش بتتبعت لأي مكان. خد نسخة احتياطية من وقت للتاني.</p></div>
  <div class="card"><h2>الإعدادات</h2><label>اسم المحل</label><input id="s_shop" value="${esc(D.settings.shop)}">
- <div class="two"><div><label>العملة</label><input id="s_cur" value="${esc(cur())}"></div><div><label>حد تنبيه المخزون</label><input id="s_low" type="number" value="${N(D.settings.low)}"></div></div>
+ <div class="two"><div><label>العملة (جنيه مصري افتراضيًا)</label><input id="s_cur" value="${esc(cur())}"></div><div><label>حد تنبيه المخزون</label><input id="s_low" type="number" value="${N(D.settings.low)}"></div></div>
  <button class="btn" id="s_save">حفظ الإعدادات</button>
  <button class="btn red" id="s_wipe">مسح كل البيانات</button></div>`};
 function dl(name,mime,text){const bytes=new TextEncoder().encode(text);
@@ -204,7 +230,8 @@ function sheetXml(name,head,rows){const cell=v=>typeof v==='number'?`<Cell><Data
 function exportXls(){const m=sums('month'),a=sums('all');
  const xml=`<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#2B1A2E" ss:Pattern="Solid"/></Style></Styles>`+
  sheetXml('الملخص',['البند','القيمة'],[['إجمالي الإيراد',a.rev],['إجمالي التكلفة',a.cost],['ربح المبيعات',a.profit],['هامش الربح %',Math.round(a.margin*10)/10],['المصاريف الأخرى',a.exp],['صافي الربح',a.net]])+
- sheetXml('المنتجات',['العطر','الحجم','التكلفة','سعر البيع','الربح للوحدة','هامش %','المخزون'],D.products.map(p=>[p.name,N(p.size),N(p.cost),N(p.price),N(p.price)-N(p.cost),N(p.price)?Math.round((N(p.price)-N(p.cost))/N(p.price)*1000)/10:0,N(p.stock)]))+
+ sheetXml('المخزن',['العطر','الحجم','التكلفة','سعر البيع','الربح للوحدة','هامش %','المخزون','قيمة المخزون بالتكلفة'],D.products.map(p=>[p.name,N(p.size),N(p.cost),N(p.price),N(p.price)-N(p.cost),N(p.price)?Math.round((N(p.price)-N(p.cost))/N(p.price)*1000)/10:0,N(p.stock),N(p.stock)*N(p.cost)]))+
+ sheetXml('التوريد',['التاريخ','العطر','النوع','الكمية','تكلفة الوحدة','الإجمالي','المورّد'],D.purchases.map(x=>[dkey(x.ts),x.name,x.kind==='adj'?'تسوية جرد':x.kind==='open'?'رصيد افتتاحي':'توريد',N(x.qty),N(x.cost),x.kind==='adj'?0:N(x.qty)*N(x.cost),x.sup||'']))+
  sheetXml('المبيعات',salesHead,salesRows())+
  sheetXml('المصاريف',['التاريخ','البيان','المبلغ'],D.expenses.map(x=>[dkey(x.ts),x.title,N(x.amount)]))+`</Workbook>`;
  dl('تقرير-العطور-'+todayK()+'.xls','application/vnd.ms-excel',xml)}
@@ -213,17 +240,20 @@ view.moreInit=()=>{
  $('#x_csv').onclick=()=>dl('مبيعات-'+todayK()+'.csv','text/csv;charset=utf-8','\uFEFF'+[salesHead].concat(salesRows()).map(r=>r.map(csvEsc).join(',')).join('\r\n'));
  $('#x_bak').onclick=()=>dl('perfume-backup-'+todayK()+'.json','application/json',JSON.stringify(D));
  $('#x_res').onclick=()=>$('#x_file').click();
- $('#x_file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products||!d.sales)throw 0;if(confirm('الاسترجاع هيستبدل البيانات الحالية. متأكد؟')){D=Object.assign({expenses:[],settings:{cur:'ريال',shop:'',low:3}},d);save();toast('تم الاسترجاع ✓');render()}}catch(x){toast('الملف غير صالح')}};r.readAsText(f)};
- $('#s_save').onclick=()=>{D.settings.shop=$('#s_shop').value.trim();D.settings.cur=$('#s_cur').value.trim()||'ريال';D.settings.low=N($('#s_low').value);save();toast('تم الحفظ ✓');render()};
- $('#s_wipe').onclick=()=>{if(confirm('هتمسح كل المنتجات والمبيعات والمصاريف. متأكد؟')&&confirm('تأكيد أخير: المسح نهائي.')){D={products:[],sales:[],expenses:[],settings:D.settings};save();render()}}};
-document.addEventListener('click',e=>{const t=e.target.closest('[data-pid],[data-edit],[data-delsale],[data-delexp],[data-ef],[data-p]');if(!t)return;
+ $('#x_file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products||!d.sales)throw 0;if(confirm('الاسترجاع هيستبدل البيانات الحالية. متأكد؟')){D=Object.assign({expenses:[],purchases:[],settings:{cur:'جنيه',shop:'',low:3,v:2}},d);D.purchases=D.purchases||[];D.settings.v=2;save();toast('تم الاسترجاع ✓');render()}}catch(x){toast('الملف غير صالح')}};r.readAsText(f)};
+ $('#s_save').onclick=()=>{D.settings.shop=$('#s_shop').value.trim();D.settings.cur=$('#s_cur').value.trim()||'جنيه';D.settings.low=N($('#s_low').value);save();toast('تم الحفظ ✓');render()};
+ $('#s_wipe').onclick=()=>{if(confirm('هتمسح كل المنتجات والمبيعات والمصاريف. متأكد؟')&&confirm('تأكيد أخير: المسح نهائي.')){D={products:[],sales:[],expenses:[],purchases:[],settings:D.settings};save();render()}}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pid],[data-edit],[data-delsale],[data-delexp],[data-ef],[data-p],[data-st],[data-inpid],[data-delpur]');if(!t)return;
  if(t.dataset.pid){state.pid=t.dataset.pid;render()}
  else if(t.dataset.edit)prodForm(t.dataset.edit);
  else if(t.dataset.delsale){if(confirm('حذف البيعة؟ المخزون هيرجع.')){const i=D.sales.findIndex(s=>s.id===t.dataset.delsale);const s=D.sales[i];const p=D.products.find(x=>x.id===s.pid);if(p)p.stock=N(p.stock)+N(s.qty);D.sales.splice(i,1);save();render()}}
  else if(t.dataset.delexp){if(confirm('حذف المصروف؟')){D.expenses=D.expenses.filter(x=>x.id!==t.dataset.delexp);save();render()}}
+ else if(t.dataset.st){state.st=t.dataset.st;render()}
+ else if(t.dataset.inpid){state.inpid=t.dataset.inpid;render()}
+ else if(t.dataset.delpur){if(confirm('حذف التوريد؟ هيتخصم من المخزون (متوسط التكلفة مش بيرجع).')){const i=D.purchases.findIndex(x=>x.id===t.dataset.delpur);const x=D.purchases[i];const p=D.products.find(q=>q.id===x.pid);if(p)p.stock=N(p.stock)-N(x.qty);D.purchases.splice(i,1);save();render()}}
  else if(t.dataset.ef){state.expFilter=t.dataset.ef;render()}
  else if(t.dataset.p){state.period=t.dataset.p;render()}});
-window.App={go:t=>{tab=t;render()},data:()=>D,reset:o=>{D=o;save();render()}};
+window.App={st:s=>{state.st=s;render()},go:t=>{tab=t;render()},data:()=>D,reset:o=>{D=o;save();render()}};
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 })();
